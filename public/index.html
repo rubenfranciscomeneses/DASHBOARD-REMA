@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard REMA</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <div class="logo-icon">R</div>
+        <div>
+          <div class="logo-text">REMA</div>
+          <div class="logo-sub">Dashboard de gestión</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-label">Principal</div>
+      <div class="nav-item active" data-tab="stock">
+        <span class="icon">📦</span>
+        Stock
+      </div>
+      <div class="nav-item" data-tab="ventas">
+        <span class="icon">📈</span>
+        Ventas
+      </div>
+      <div class="nav-item soon" data-tab="productos">
+        <span class="icon">🏷️</span>
+        Productos
+        <span class="badge">Pronto</span>
+      </div>
+      <div class="nav-item soon" data-tab="clientes">
+        <span class="icon">👥</span>
+        Clientes
+        <span class="badge">Pronto</span>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar">R</div>
+        <div>
+          <div class="user-name">Rubén Meneses</div>
+          <div class="user-role">remaperu · Odoo</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ─────────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">Stock</div>
+      </div>
+      <div class="topbar-sep"></div>
+      <div class="status-dot"></div>
+      <div class="status-label">Conectado a Odoo</div>
+    </div>
+
+    <!-- Content -->
+    <div class="content">
+
+      <!-- ══ STOCK TAB ═══════════════════════════════════════════════ -->
+      <div id="tab-stock" class="tab-panel active">
+
+        <!-- Loading overlay -->
+        <div id="loading-overlay" style="display:none;position:fixed;inset:0;background:rgba(13,17,23,.7);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:14px">
+          <div class="spinner"></div>
+          <div style="color:var(--text2);font-size:13px">Cargando datos de Odoo…</div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card blue" id="kpi-total">
+            <div class="kpi-label">Total Stock</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">Unidades en todos los almacenes</div>
+            <div class="kpi-icon">📦</div>
+          </div>
+          <div class="kpi-card green" id="kpi-available">
+            <div class="kpi-label">Disponible</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">Listo para vender / despachar</div>
+            <div class="kpi-icon">✅</div>
+          </div>
+          <div class="kpi-card orange" id="kpi-reserved">
+            <div class="kpi-label">Reservado</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">En órdenes pendientes</div>
+            <div class="kpi-icon">🔒</div>
+          </div>
+          <div class="kpi-card red" id="kpi-products">
+            <div class="kpi-label">Almacenes / Productos</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">Con unidades en stock</div>
+            <div class="kpi-icon">🏪</div>
+          </div>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="filter-bar">
+
+          <!-- Product search -->
+          <div class="filter-group" style="flex:1;min-width:240px;max-width:440px">
+            <label>Buscar producto</label>
+            <div class="search-wrap">
+              <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              <input id="product-search" class="search-input" type="text" placeholder="Nombre o referencia del producto…" autocomplete="off">
+              <div id="autocomplete-list" class="autocomplete-list" style="display:none"></div>
+            </div>
+          </div>
+
+          <!-- Selected chip -->
+          <div class="filter-group" style="justify-content:flex-end">
+            <label style="visibility:hidden">Selected</label>
+            <span id="selected-product-chip" class="selected-product-chip" style="display:none">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m20.59 13.41-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <span class="chip-name" id="chip-name"></span>
+              <button class="chip-remove" title="Limpiar selección">×</button>
+            </span>
+          </div>
+
+          <!-- Spacer -->
+          <div style="flex-basis:100%;height:0"></div>
+
+          <!-- Warehouse filter -->
+          <div class="filter-group" style="flex:1">
+            <label>Filtrar por almacén</label>
+            <div class="wh-filter-wrap" id="wh-filter-wrap">
+              <span class="wh-pill active" data-wh="all">Todos</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">Stock por almacén</div>
+            <div class="chart-sub">Comparativa disponible vs. reservado</div>
+            <div class="chart-wrap" style="height:280px">
+              <canvas id="bar-chart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Distribución</div>
+            <div class="chart-sub">Proporción por almacén</div>
+            <div class="chart-wrap" style="height:280px">
+              <canvas id="pie-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data table -->
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Detalle de stock</h3>
+            <span class="table-badge" id="table-badge">–</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Producto / Almacén</th>
+                  <th class="num">Total</th>
+                  <th class="num">Disponible</th>
+                  <th class="num">Reservado</th>
+                  <th class="num">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="stock-tbody">
+                <tr>
+                  <td colspan="5" style="text-align:center;color:var(--text3);padding:40px">
+                    <div class="spinner" style="margin-bottom:10px"></div>
+                    Cargando datos…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- /tab-stock -->
+
+      <!-- ══ VENTAS TAB ══════════════════════════════════════════════ -->
+      <div id="tab-ventas" class="tab-panel">
+
+        <!-- Loading overlay -->
+        <div id="ventas-loading" style="display:none;position:fixed;inset:0;background:rgba(13,17,23,.7);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:14px">
+          <div class="spinner"></div>
+          <div style="color:var(--text2);font-size:13px">Cargando ventas…</div>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="ventas-filter-bar">
+          <div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:2px">Resumen de Ventas</div>
+            <div style="font-size:12px;color:var(--text3)">Datos en tiempo real desde Odoo</div>
+          </div>
+
+          <div class="ventas-filter-controls">
+            <!-- Quick period pills -->
+            <div style="display:flex;gap:6px;flex-wrap:wrap" id="ventas-period-filter">
+              <button class="ventas-period-pill" data-period="day">Hoy</button>
+              <button class="ventas-period-pill" data-period="week">7 días</button>
+              <button class="ventas-period-pill" data-period="15days">15 días</button>
+              <button class="ventas-period-pill active" data-period="month">Este mes</button>
+            </div>
+
+            <!-- Custom date range -->
+            <div class="ventas-date-range">
+              <div class="date-range-group">
+                <label class="date-label">Desde</label>
+                <input type="date" id="ventas-date-from" class="date-input">
+              </div>
+              <div class="date-range-sep">→</div>
+              <div class="date-range-group">
+                <label class="date-label">Hasta</label>
+                <input type="date" id="ventas-date-to" class="date-input">
+              </div>
+              <button id="ventas-apply-btn" class="apply-btn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Aplicar
+              </button>
+            </div>
+          </div>
+
+          <!-- Active range label -->
+          <div id="ventas-range-label" style="font-size:11px;color:var(--text3);margin-top:6px;width:100%"></div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">
+          <div class="kpi-card blue" id="vkpi-total">
+            <div class="kpi-label">Total Ventas</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">💰</div>
+          </div>
+          <div class="kpi-card green" id="vkpi-confirm">
+            <div class="kpi-label">Confirmadas</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">✅</div>
+          </div>
+          <div class="kpi-card orange" id="vkpi-budget">
+            <div class="kpi-label">Presupuestos</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">📋</div>
+          </div>
+          <div class="kpi-card red" id="vkpi-web">
+            <div class="kpi-label">Página Web</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">🌐</div>
+          </div>
+        </div>
+
+        <!-- Ventas por día chart -->
+        <div class="chart-card" style="margin-bottom:20px">
+          <div class="chart-title">Evolución de ventas por día</div>
+          <div class="chart-sub">Confirmadas · Presupuestos · Web</div>
+          <div class="chart-wrap" style="height:260px;position:relative">
+            <canvas id="ventas-line-chart"></canvas>
+            <div id="ventas-chart-empty" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--text3)">
+              <div style="font-size:32px;opacity:.3">📈</div>
+              <div style="font-size:13px">Sin ventas en este período</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <div style="display:flex;align-items:center;gap:14px;margin:28px 0 20px">
+          <div style="flex:1;height:1px;background:var(--border)"></div>
+          <div style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;white-space:nowrap">Productos más vendidos</div>
+          <div style="flex:1;height:1px;background:var(--border)"></div>
+        </div>
+
+        <!-- Top products chart + table -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+          <div class="chart-card">
+            <div class="chart-title">Top 10 productos</div>
+            <div class="chart-sub">Por monto vendido (S/)</div>
+            <div class="chart-wrap" style="height:320px">
+              <canvas id="top-products-chart"></canvas>
+            </div>
+          </div>
+          <div class="table-card" style="margin-bottom:0">
+            <div class="table-header">
+              <h3>Ranking de productos</h3>
+              <span class="table-badge" id="top-products-badge">–</span>
+            </div>
+            <div style="overflow-x:auto;max-height:340px;overflow-y:auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th class="num">Monto (S/)</th>
+                    <th class="num">Cant.</th>
+                    <th class="num">Pedidos</th>
+                  </tr>
+                </thead>
+                <tbody id="top-products-tbody">
+                  <tr><td colspan="4" style="text-align:center;color:var(--text3);padding:30px"><div class="spinner" style="margin-bottom:10px"></div>Cargando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /tab-ventas -->
+
+      <!-- ══ PRODUCTOS TAB ═══════════════════════════════════════════ -->
+      <div id="tab-productos" class="tab-panel">
+        <div class="coming-soon">
+          <div class="big-icon">🏷️</div>
+          <h2>Productos</h2>
+          <p>Esta sección estará disponible próximamente.</p>
+        </div>
+      </div>
+
+      <!-- ══ CLIENTES TAB ════════════════════════════════════════════ -->
+      <div id="tab-clientes" class="tab-panel">
+        <div class="coming-soon">
+          <div class="big-icon">👥</div>
+          <h2>Clientes</h2>
+          <p>Esta sección estará disponible próximamente.</p>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<div id="toast-container"></div>
+
+<script src="js/app.js"></script>
+<script src="js/ventas.js"></script>
+</body>
+</html>
