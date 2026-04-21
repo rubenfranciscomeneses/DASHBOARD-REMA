@@ -43,6 +43,14 @@ function switchTab(tab) {
     initVentasTab();
     loadVentasData();
   }
+  if (tab === 'clientes' && !switchTab._clientesInit) {
+    switchTab._clientesInit = true;
+    initClientesTab();
+    applyClientesFilter(
+      `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}-01`,
+      `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}`
+    );
+  }
 }
 
 // ── API ───────────────────────────────────────────────────────────────────────

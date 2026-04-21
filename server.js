@@ -373,6 +373,143 @@ app.get('/api/sales/top-products', async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+// ── Clientes ──────────────────────────────────────────────────────────────────
+const RFM_COLORS = {
+  'Campeones':          '#3fb950',
+  'Clientes Leales':    '#58a6ff',
+  'Leales Potenciales': '#79c0ff',
+  'Clientes Nuevos':    '#a371f7',
+  'Prometedores':       '#d2a8ff',
+  'Necesitan Atención': '#d29922',
+  'No Perder':          '#f0883e',
+  'En Riesgo':          '#ffa657',
+  'Hibernando':         '#8b949e',
+  'Perdidos':           '#f85149',
+};
+
+function classifyRFM(r, f, m) {
+  if (r >= 5 && f >= 4)           return 'Campeones';
+  if (r >= 4 && f >= 4)           return 'Clientes Leales';
+  if (r >= 4 && f >= 2 && m >= 2) return 'Leales Potenciales';
+  if (r >= 4 && f === 1)          return 'Clientes Nuevos';
+  if (r === 3 && f <= 2)          return 'Prometedores';
+  if (r >= 3 && f >= 3)           return 'Necesitan Atención';
+  if (r <= 2 && f >= 4)           return 'No Perder';
+  if (r <= 2 && f >= 2)           return 'En Riesgo';
+  return 'Hibernando';
+}
+
+// Un único endpoint que hace una sola consulta a Odoo y devuelve los 3 análisis
+app.get('/api/clients/dashboard', async (req, res) => {
+  try {
+    const { from, to } = resolveDateRange(req.query);
+    const toDate = new Date(to.substring(0, 10) + 'T23:59:59');
+
+    const orders = await odooRpc('sale.order', 'search_read',
+      [[['state', 'in', ['sale', 'done']], ['date_order', '>=', from], ['date_order', '<=', to]]],
+      { fields: ['partner_id', 'amount_total', 'date_order'], limit: 5000 },
+    );
+
+    if (!orders.length) {
+      return res.json({ ok: true, data: {
+        stats: { totalCustomers: 0, totalOrders: 0, totalAmount: 0, avgOrderValue: 0 },
+        topBuyers: [], volumeSegments: [],
+        rfm: { customers: [], segments: [], total: 0 },
+      }});
+    }
+
+    // Agrupar por cliente
+    const map = {};
+    for (const o of orders) {
+      const pid  = o.partner_id[0];
+      const name = o.partner_id[1];
+      const dt   = new Date(o.date_order);
+      if (!map[pid]) map[pid] = { id: pid, name, orderCount: 0, amount: 0, lastDate: null };
+      map[pid].orderCount++;
+      map[pid].amount += o.amount_total || 0;
+      if (!map[pid].lastDate || dt > map[pid].lastDate) map[pid].lastDate = dt;
+    }
+
+    const customers = Object.values(map).map(c => ({
+      id:          c.id,
+      name:        c.name,
+      orderCount:  c.orderCount,
+      amount:      round2(c.amount),
+      avgOrder:    round2(c.amount / c.orderCount),
+      lastDate:    c.lastDate?.toISOString().substring(0, 10),
+      recencyDays: Math.max(0, Math.round((toDate - c.lastDate) / 86400000)),
+    }));
+
+    // ── Stats globales ────────────────────────────────────────────────────────
+    const stats = {
+      totalCustomers: customers.length,
+      totalOrders:    orders.length,
+      totalAmount:    round2(customers.reduce((s, c) => s + c.amount, 0)),
+      avgOrderValue:  round2(orders.reduce((s, o) => s + (o.amount_total || 0), 0) / orders.length),
+    };
+
+    // ── Top compradores ───────────────────────────────────────────────────────
+    const topBuyers = [...customers].sort((a, b) => b.amount - a.amount).slice(0, 20);
+
+    // ── Segmentación por volumen (cuartiles) ──────────────────────────────────
+    const byAmt = [...customers].sort((a, b) => a.amount - b.amount);
+    const p25   = byAmt[Math.floor(byAmt.length * 0.25)]?.amount || 0;
+    const p75   = byAmt[Math.floor(byAmt.length * 0.75)]?.amount || 0;
+
+    const altoList  = customers.filter(c => c.amount >= p75);
+    const medioList = customers.filter(c => c.amount >= p25 && c.amount < p75);
+    const bajoList  = customers.filter(c => c.amount < p25);
+
+    const sumAmt = list => round2(list.reduce((s, c) => s + c.amount, 0));
+    const pct    = n => Math.round(n / customers.length * 100);
+
+    const volumeSegments = [
+      { label: 'Alto',  count: altoList.length,  amount: sumAmt(altoList),  threshold: `≥ S/ ${round2(p75)}`,             color: '#3fb950', pct: pct(altoList.length) },
+      { label: 'Medio', count: medioList.length, amount: sumAmt(medioList), threshold: `S/ ${round2(p25)} – S/ ${round2(p75)}`, color: '#d29922', pct: pct(medioList.length) },
+      { label: 'Bajo',  count: bajoList.length,  amount: sumAmt(bajoList),  threshold: `< S/ ${round2(p25)}`,             color: '#f85149', pct: pct(bajoList.length) },
+    ];
+
+    // ── RFM scoring (quintiles) ───────────────────────────────────────────────
+    function score(values, value, higherIsBetter) {
+      const sorted = [...values].sort((a, b) => a - b);
+      const rank   = sorted.filter(v => v < value).length / sorted.length;
+      const s      = Math.min(5, Math.max(1, Math.ceil(rank * 5) || 1));
+      return higherIsBetter ? s : 6 - s;
+    }
+
+    const rVals = customers.map(c => c.recencyDays);
+    const fVals = customers.map(c => c.orderCount);
+    const mVals = customers.map(c => c.amount);
+
+    const rfmList = customers.map(c => {
+      const r = score(rVals, c.recencyDays, false);
+      const f = score(fVals, c.orderCount,  true);
+      const m = score(mVals, c.amount,      true);
+      return { ...c, r_score: r, f_score: f, m_score: m, rfm_total: r + f + m, segment: classifyRFM(r, f, m) };
+    }).sort((a, b) => b.rfm_total - a.rfm_total);
+
+    // Agrupar segmentos RFM
+    const segMap = {};
+    for (const c of rfmList) {
+      if (!segMap[c.segment]) segMap[c.segment] = { label: c.segment, count: 0, amount: 0, rSum: 0, fSum: 0, color: RFM_COLORS[c.segment] || '#8b949e' };
+      segMap[c.segment].count++;
+      segMap[c.segment].amount += c.amount;
+      segMap[c.segment].rSum   += c.r_score;
+      segMap[c.segment].fSum   += c.f_score;
+    }
+    const rfmSegments = Object.values(segMap).map(s => ({
+      ...s,
+      amount: round2(s.amount),
+      avgR:   round2(s.rSum / s.count),
+      avgF:   round2(s.fSum / s.count),
+    })).sort((a, b) => b.count - a.count);
+
+    res.json({ ok: true, data: { stats, topBuyers, volumeSegments, rfm: { customers: rfmList.slice(0, 50), segments: rfmSegments, total: customers.length } } });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`\n  Dashboard REMA → http://localhost:${PORT}\n`);
 });

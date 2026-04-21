@@ -37,10 +37,9 @@
         Productos
         <span class="badge">Pronto</span>
       </div>
-      <div class="nav-item soon" data-tab="clientes">
+      <div class="nav-item" data-tab="clientes">
         <span class="icon">👥</span>
         Clientes
-        <span class="badge">Pronto</span>
       </div>
     </nav>
 
@@ -333,12 +332,200 @@
 
       <!-- ══ CLIENTES TAB ════════════════════════════════════════════ -->
       <div id="tab-clientes" class="tab-panel">
-        <div class="coming-soon">
-          <div class="big-icon">👥</div>
-          <h2>Clientes</h2>
-          <p>Esta sección estará disponible próximamente.</p>
+
+        <!-- Loading overlay -->
+        <div id="clientes-loading" style="display:none;position:fixed;inset:0;background:rgba(13,17,23,.7);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:14px">
+          <div class="spinner"></div>
+          <div style="color:var(--text2);font-size:13px">Analizando clientes…</div>
         </div>
-      </div>
+
+        <!-- Filter bar -->
+        <div class="ventas-filter-bar">
+          <div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:2px">Análisis de Clientes</div>
+            <div style="font-size:12px;color:var(--text3)">Top compradores · Segmentación · RFM</div>
+          </div>
+          <div class="ventas-filter-controls">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="ventas-period-pill clientes-period-pill" data-period="day">Hoy</button>
+              <button class="ventas-period-pill clientes-period-pill" data-period="week">7 días</button>
+              <button class="ventas-period-pill clientes-period-pill" data-period="15days">15 días</button>
+              <button class="ventas-period-pill clientes-period-pill active" data-period="month">Este mes</button>
+            </div>
+            <div class="ventas-date-range">
+              <div class="date-range-group">
+                <label class="date-label">Desde</label>
+                <input type="date" id="clientes-date-from" class="date-input">
+              </div>
+              <div class="date-range-sep">→</div>
+              <div class="date-range-group">
+                <label class="date-label">Hasta</label>
+                <input type="date" id="clientes-date-to" class="date-input">
+              </div>
+              <button id="clientes-apply-btn" class="apply-btn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Aplicar
+              </button>
+            </div>
+          </div>
+          <div id="clientes-range-label" style="font-size:11px;color:var(--text3);margin-top:6px;width:100%"></div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-bottom:24px">
+          <div class="kpi-card blue" id="ckpi-customers">
+            <div class="kpi-label">Clientes Únicos</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">👥</div>
+          </div>
+          <div class="kpi-card green" id="ckpi-orders">
+            <div class="kpi-label">Órdenes</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">📦</div>
+          </div>
+          <div class="kpi-card orange" id="ckpi-amount">
+            <div class="kpi-label">Volumen Total</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">💰</div>
+          </div>
+          <div class="kpi-card red" id="ckpi-avg">
+            <div class="kpi-label">Ticket Promedio</div>
+            <div class="kpi-value">–</div>
+            <div class="kpi-sub">–</div>
+            <div class="kpi-icon">🧾</div>
+          </div>
+        </div>
+
+        <!-- ── Sección 1: Top compradores ── -->
+        <div class="section-divider">
+          <span>🏆 Top Compradores</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px">
+          <div class="chart-card">
+            <div class="chart-title">Top 10 por monto de compra</div>
+            <div class="chart-sub">Acumulado en el período seleccionado</div>
+            <div class="chart-wrap" style="height:300px">
+              <canvas id="top-buyers-chart"></canvas>
+            </div>
+          </div>
+          <div class="table-card" style="margin-bottom:0">
+            <div class="table-header">
+              <h3>Ranking de clientes</h3>
+              <span class="table-badge" id="top-buyers-badge">–</span>
+            </div>
+            <div style="overflow-x:auto;max-height:340px;overflow-y:auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th class="num">Total (S/)</th>
+                    <th class="num">Órdenes</th>
+                    <th class="num">Ticket prom.</th>
+                    <th class="num">Última compra</th>
+                  </tr>
+                </thead>
+                <tbody id="top-buyers-tbody">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text3);padding:30px"><div class="spinner" style="margin-bottom:10px"></div>Cargando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Sección 2: Segmentación por volumen ── -->
+        <div class="section-divider">
+          <span>📊 Segmentación por Volumen de Compra</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:260px 1fr;gap:16px;margin-bottom:24px;align-items:start">
+          <div class="chart-card">
+            <div class="chart-title">Distribución de clientes</div>
+            <div class="chart-sub">Por nivel de compra</div>
+            <div class="chart-wrap" style="height:240px">
+              <canvas id="volume-doughnut"></canvas>
+            </div>
+          </div>
+          <div id="volume-cards" style="display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+
+        <!-- ── Sección 3: RFM ── -->
+        <div class="section-divider">
+          <span>🎯 Análisis RFM — Recencia · Frecuencia · Valor Monetario</span>
+        </div>
+
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;margin-bottom:16px;font-size:12px;color:var(--text3);line-height:1.7">
+          Cada cliente recibe un <strong style="color:var(--text)">score del 1 al 5</strong> en tres dimensiones —
+          <strong style="color:#3fb950">R (Recencia)</strong>: qué tan recientemente compró,
+          <strong style="color:#58a6ff">F (Frecuencia)</strong>: cuántas veces compró,
+          <strong style="color:#d29922">M (Monetario)</strong>: cuánto gastó.
+          Los scores se calculan automáticamente en base al período seleccionado.
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+          <!-- Bubble chart -->
+          <div class="chart-card">
+            <div class="chart-title">Mapa RFM</div>
+            <div class="chart-sub">Eje X = Recencia · Eje Y = Frecuencia · Tamaño = Monetario</div>
+            <div class="chart-wrap" style="height:320px">
+              <canvas id="rfm-bubble"></canvas>
+            </div>
+          </div>
+
+          <!-- Tabla segmentos -->
+          <div class="table-card" style="margin-bottom:0">
+            <div class="table-header">
+              <h3>Segmentos RFM</h3>
+              <span class="table-badge" id="rfm-total-badge">–</span>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Segmento</th>
+                    <th class="num">Clientes</th>
+                    <th class="num">%</th>
+                    <th class="num">Compras (S/)</th>
+                    <th class="num">Score prom.</th>
+                  </tr>
+                </thead>
+                <tbody id="rfm-segments-tbody">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text3);padding:24px"><div class="spinner" style="margin-bottom:10px"></div>Cargando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detalle clientes con score RFM -->
+        <div class="table-card" style="margin-bottom:24px">
+          <div class="table-header">
+            <h3>Detalle de clientes — Scores RFM</h3>
+            <span class="table-badge">Top 30</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th class="num">Recencia</th>
+                  <th class="num">Frecuencia</th>
+                  <th class="num">Monetario (S/)</th>
+                  <th>Segmento</th>
+                  <th class="num">Score</th>
+                </tr>
+              </thead>
+              <tbody id="rfm-clients-tbody">
+                <tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px"><div class="spinner" style="margin-bottom:10px"></div>Cargando…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- /tab-clientes -->
 
     </div><!-- /content -->
   </div><!-- /main -->
@@ -348,5 +535,6 @@
 
 <script src="js/app.js"></script>
 <script src="js/ventas.js"></script>
+<script src="js/clientes.js"></script>
 </body>
 </html>
